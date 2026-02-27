@@ -1,0 +1,23 @@
+1.Ensure your fixture saves artifacts
+outdir = os.path.join(os.getcwd(), "artifacts")
+os.makedirs(outdir, exist_ok=True)
+driver.save_screenshot(os.path.join(outdir, f"{testname}.png"))
+with open(os.path.join(outdir, f"{testname}.html"), "w") as f:
+    f.write(driver.page_source)
+
+2.Run the test
+pytest path/to/your_test.py::YourTestClass::your_test_method -q
+
+3.Note the artifact path
+Artifacts saved: /…/artifacts/screenshot_your_test_method_20260226_123456.png
+
+4.Invoke OCR on the screenshot and show the result
+import pytesseract, cv2, os
+
+img = cv2.imread(r"/…/artifacts/screenshot_your_test_method_20260226_123456.png")
+text = pytesseract.image_to_string(img)
+print("OCR text:\n", text)
+# optionally post‑process the text into natural language sentences
+
+5.Present the output
+	

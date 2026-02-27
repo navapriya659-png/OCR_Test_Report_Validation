@@ -1,0 +1,238 @@
+import pytest
+from selenium import webdriver
+from selenium.webdriver.common.by import By
+from selenium.webdriver.support.ui import WebDriverWait
+from selenium.webdriver.support import expected_conditions as EC
+from selenium.webdriver.chrome.service import Service
+from webdriver_manager.chrome import ChromeDriverManager
+import os
+import time
+
+
+@pytest.fixture
+def driver(request):
+    """Initialize Chrome WebDriver and capture artifacts on teardown"""
+    options = webdriver.ChromeOptions()
+    # webdriver-manager sometimes returns a non-executable file (e.g. THIRD_PARTY_NOTICES.chromedriver)
+    driver_path = ChromeDriverManager().install()
+    # ensure we point to the actual chromedriver executable
+    exe_path = os.path.join(os.path.dirname(driver_path), "chromedriver.exe")
+    service = Service(exe_path)
+    driver = webdriver.Chrome(service=service, options=options)
+    driver.maximize_window()
+    yield driver
+
+    # create artifacts directory if missing
+    outdir = os.path.join(os.getcwd(), "artifacts")
+    os.makedirs(outdir, exist_ok=True)
+
+    # timestamp for unique filenames
+    import datetime
+    ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+    png_name = os.path.join(outdir, f"screenshot_{request.node.name}_{ts}.png")
+    html_name = os.path.join(outdir, f"page_{request.node.name}_{ts}.html")
+
+    try:
+        driver.save_screenshot(png_name)
+        with open(html_name, "w", encoding="utf-8") as f:
+            f.write(driver.page_source)
+        print(f"Artifacts saved: {png_name}, {html_name}")
+    except Exception as e:
+        print(f"Failed to capture artifacts: {e}")
+
+    driver.quit()
+
+
+class TestDemoWebShop:
+    """Test cases for DemoWebShop - demowebshop.tricentis.com"""
+
+    BASE_URL = "https://demowebshop.tricentis.com"
+
+    def test_01_featured_products_add_to_cart(self, driver):
+        """
+        Test Case 1: Access FEATURED PRODUCTS section and click Add to cart button for Simple Computer
+        """
+        driver.get(self.BASE_URL)
+        
+        # Wait for page to load
+        WebDriverWait(driver, 10).until(
+            EC.presence_of_all_elements_located((By.CLASS_NAME, "product-item"))
+        )
+        
+        # Find and click on Simple Computer in Featured Products
+        # The featured products are displayed on the homepage
+        simple_computer = WebDriverWait(driver, 10).until(
+            EC.element_to_be_clickable((By.XPATH, "//a[contains(text(), 'Simple Computer')]"))
+        )
+        simple_computer.click()
+        
+        # Wait for product page to load
+        time.sleep(2)
+        
+        # Click Add to Cart button
+        add_to_cart_btn = WebDriverWait(driver, 10).until(
+            EC.element_to_be_clickable((By.ID, "add-to-cart-button-1"))
+        )
+        add_to_cart_btn.click()
+        
+        # Verify that item was added to cart (check for success message)
+        success_message = WebDriverWait(driver, 10).until(
+            EC.presence_of_element_located((By.CLASS_NAME, "success"))
+        )
+        assert "added to the cart" in success_message.text.lower()
+        print("✓ Test 1 Passed: Simple Computer added to cart successfully")
+
+    def test_02_newsletter_subscription(self, driver):
+        """
+        Test Case 2: Sign up for our newsletter and click on Subscribe button
+        """
+        driver.get(self.BASE_URL)
+        
+        # Wait for page to load
+        time.sleep(2)
+        
+        # Scroll down to find newsletter subscription section
+        driver.execute_script("window.scrollTo(0, document.body.scrollHeight);")
+        time.sleep(2)
+        
+        # Find newsletter email input field
+        newsletter_email = WebDriverWait(driver, 10).until(
+            EC.presence_of_element_located((By.ID, "newsletter-email"))
+        )
+        
+        # Enter email
+        test_email = "testuser@example.com"
+        newsletter_email.clear()
+        newsletter_email.send_keys(test_email)
+        
+        # Click Subscribe button
+        subscribe_btn = WebDriverWait(driver, 10).until(
+            EC.element_to_be_clickable((By.ID, "newsletter-subscribe-button"))
+        )
+        subscribe_btn.click()
+        
+        # Wait for response
+        time.sleep(2)
+        
+        # Verify subscription (check for success or completion message)
+        success_notification = WebDriverWait(driver, 10).until(
+            EC.presence_of_element_located((By.CLASS_NAME, "success"))
+        )
+        print(f"✓ Test 2 Passed: Newsletter subscription successful with email: {test_email}")
+
+    def test_03_feedback_good_rating(self, driver):
+        """
+        Test Case 3: Give feedback radio button as "Good" under Do you like nopCommerce? section
+        """
+        driver.get(self.BASE_URL)
+        
+        # Wait for page to load
+        time.sleep(2)
+        
+        # Scroll down to find the feedback section "Do you like nopCommerce?"
+        driver.execute_script("window.scrollTo(0, document.body.scrollHeight);")
+        time.sleep(2)
+        
+        # Find and click the "Good" radio button for the feedback question
+        good_radio_button = WebDriverWait(driver, 10).until(
+            EC.element_to_be_clickable((By.XPATH, "//input[@type='radio'][@value='2']"))
+        )
+        good_radio_button.click()
+        
+        time.sleep(1)
+        
+        # Verify the radio button is selected
+        assert good_radio_button.is_selected(), "Good radio button should be selected"
+        print("✓ Test 3 Passed: 'Good' feedback radio button selected successfully")
+
+    def test_04_view_all_link(self, driver):
+        """
+        Test Case 4: Click on View all link
+        """
+        driver.get(self.BASE_URL)
+        
+        # Wait for page to load
+        WebDriverWait(driver, 10).until(
+            EC.presence_of_all_elements_located((By.CLASS_NAME, "product-item"))
+        )
+        
+        time.sleep(2)
+        
+        # Find and click "View all" link (commonly used to view all products)
+        # This could be in Featured Products or Best Sellers section
+        view_all_link = WebDriverWait(driver, 10).until(
+            EC.element_to_be_clickable((By.XPATH, "//a[contains(text(), 'View all')]"))
+        )
+        view_all_link.click()
+        
+        # Wait for all products page to load
+        time.sleep(2)
+        
+        # Verify that products are loaded
+        products = WebDriverWait(driver, 10).until(
+            EC.presence_of_all_elements_located((By.CLASS_NAME, "product-item"))
+        )
+        assert len(products) > 0, "Products should be displayed"
+        print(f"✓ Test 4 Passed: View all link clicked - {len(products)} products displayed")
+
+    def test_05_login_with_invalid_credentials_fails(self, driver):
+        """
+        Test Case 5: Click on Log in button with invalid username and password - should fail
+        """
+        driver.get(self.BASE_URL)
+        
+        # Wait for page to load
+        time.sleep(2)
+        
+        # Find and click Log In link (usually in header)
+        login_link = WebDriverWait(driver, 10).until(
+            EC.element_to_be_clickable((By.XPATH, "//a[contains(text(), 'Log in')]"))
+        )
+        login_link.click()
+        
+        # Wait for login page to load
+        time.sleep(2)
+        
+        # Find email/username input field
+        email_input = WebDriverWait(driver, 10).until(
+            EC.presence_of_element_located((By.ID, "Email"))
+        )
+        
+        # Find password input field
+        password_input = driver.find_element(By.ID, "Password")
+        
+        # Enter invalid credentials
+        invalid_email = "invaliduser@example.com"
+        invalid_password = "invalidpassword123"
+        
+        email_input.clear()
+        email_input.send_keys(invalid_email)
+        password_input.clear()
+        password_input.send_keys(invalid_password)
+        
+        # Click Log In button
+        login_btn = WebDriverWait(driver, 10).until(
+            EC.element_to_be_clickable((By.XPATH, "//input[@value='Log in']"))
+        )
+        login_btn.click()
+        
+        # Wait for error message
+        time.sleep(2)
+        
+        # Verify that login failed with error message
+        # the site wraps messages in divs with class "message-error" or "validation-summary-errors"
+        error_message = WebDriverWait(driver, 10).until(
+            EC.presence_of_element_located((By.CSS_SELECTOR, ".message-error, .validation-summary-errors"))
+        )
+        assert error_message is not None, "Error message should appear for invalid credentials"
+        text = error_message.text.lower()
+        # check that it mentions login failure or incorrect credentials
+        assert "login was unsuccessful" in text or "credentials provided are incorrect" in text or "invalid" in text, \
+            f"Unexpected error message: {text}"
+
+        print("✓ Test 5 Passed: Login with invalid credentials failed as expected")
+
+
+if __name__ == "__main__":
+    # Run tests with pytest
+    pytest.main([__file__, "-v", "-s"])
